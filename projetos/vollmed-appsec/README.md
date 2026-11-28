@@ -2,8 +2,8 @@
 
 Clínica médica (API Node.js/TypeScript + painel React) do curso de Segurança de Aplicações da Alura, usada aqui como estudo de **falhas de segurança típicas de Node.js** e de como corrigi-las com apoio de IA.
 
-- `Backend/3361-Curso-4-AppSec`: Express, TypeORM (SQLite/MySQL), Redis, JWT, Jest
-- `Frontend/vollmedclient`: React (CRA), TypeScript, MobX, MUI, Recharts
+- `backend`: Express, TypeORM (SQLite/MySQL), Redis, JWT, Jest
+- `frontend`: React (CRA), TypeScript, MobX, MUI, Recharts
 
 ## Falhas encontradas e correções
 
@@ -15,7 +15,7 @@ Clínica médica (API Node.js/TypeScript + painel React) do curso de Segurança 
 | JWT assinado e verificado com segredos diferentes | `tokens.ts` | Padronizado em `SECRET_JWT` |
 | E-mail duplicado entre contas | Cadastro de clínica/especialista/paciente | 409 se o e-mail já existe |
 
-Teste automatizado: `Backend/.../src/test/routes/pacienteMassAssignment.test.ts`.
+Teste automatizado: `backend/src/test/routes/pacienteMassAssignment.test.ts`.
 
 ## Pendências conhecidas
 
@@ -30,7 +30,7 @@ Pré-requisitos: Node 18+, Redis (ex.: `docker run -d -p 6379:6379 redis:7-alpin
 
 ```bash
 # Back-end
-cd Backend/3361-Curso-4-AppSec
+cd backend
 cp .env.example .env        # preencha os segredos
 npm install
 npx tsc && node ./build/server.js      # http://localhost:8080
@@ -39,7 +39,7 @@ npx tsc && node ./build/server.js      # http://localhost:8080
 npx jest -c jest.config.cjs
 
 # Front-end (outro terminal)
-cd Frontend/vollmedclient
+cd frontend
 npm install
 npm start                               # http://localhost:3000
 ```

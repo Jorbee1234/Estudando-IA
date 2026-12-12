@@ -1,0 +1,12 @@
+{
+  "name": "devreview",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev": "npm -w apps/web run dev",
+    "build": "npm -w apps/web run build",
+    "mcp:build": "npm -w apps/mcp-server run build",
+    "mcp:server:dev":"npm -w apps/mcp-server run dev",
+    "mcp:inspector": "npm -w apps/mcp-server run build && npm -w apps/mcp-server run inspector"
+  }
+}

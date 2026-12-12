@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+docs/
+.supabase/
+*.tsbuildinfo
+
+# Config MCP do projeto: pode conter tokens (ex.: GitHub PAT) — nunca commitar
+.mcp.json
+
+# Artefatos locais do Supabase CLI e config local do Claude Code
+supabase/.branches/
+supabase/.temp/
+.claude/

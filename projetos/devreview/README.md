@@ -1,89 +1,87 @@
 # DevReview
 
-Ferramenta de code review assistida por IA — projeto base do Curso 5: MCP, Conectando o Agent ao Mundo Real.
+Ferramenta de **code review assistido por IA**: um painel web onde o time cadastra regras de review e decisões de arquitetura (ADRs), e um MCP server que entrega esse contexto ao agente para revisar pull requests. Partiu do projeto-base do curso de MCP da Alura.
 
-## Stack
+- `apps/web`: React 18, TypeScript, Vite, TailwindCSS, shadcn/ui, Redux Toolkit
+- `apps/mcp-server`: Node.js, `@modelcontextprotocol/sdk`, Zod
+- `supabase`: PostgreSQL, Auth, RLS (migrations e dados de exemplo)
 
-- **Frontend:** React 18, TypeScript, Vite, TailwindCSS, shadcn/ui, Redux Toolkit
-- **Backend (construído durante o curso):** Node.js, @modelcontextprotocol/sdk, Zod
-- **Banco de dados:** Supabase (PostgreSQL)
+## O que dá para fazer
 
-## Pré-requisitos
+| Área | Funcionalidades |
+| --- | --- |
+| **Regras de review** | Criar, editar, inativar e reativar, com categoria e severidade |
+| **ADRs** | Criar, editar, depreciar e reativar |
+| **Times** | Criar, renomear, gerenciar membros por email e escolher o time ativo |
+| **Histórico** | Reviews registrados pelo agente, com total de problemas e resumo |
+| **MCP: tools** | `get_team_review_rules`, `search_team_adrs`, `save_review` |
+| **MCP: prompt** | `review_pr`: revisa o PR, salva no histórico, comenta nas linhas e aprova ou rejeita |
 
-- Node.js 20+
-- npm 10+
-- Supabase CLI (`npm install -g supabase`)
+No `review_pr`, um problema de severidade `error` rejeita o PR; sem `error`, ele é aprovado. Com tentativa de prompt injection, análise incompleta ou falta de permissão no GitHub, o resultado vai apenas como comentário.
+
+## Segurança
+
+| Risco | Proteção |
+| --- | --- |
+| Escrita por quem não é do time | Login obrigatório, RLS por membro e nada é apagado |
+| Prompt injection em diffs, regras e ADRs | Instruções do server e dados marcados como não confiáveis |
+| `service_role` alcançar qualquer time | Lista `DEVREVIEW_ALLOWED_TEAM_IDS` |
+| Segredo gravado no histórico | `save_review` recusa formatos comuns de credencial |
+| Entradas maliciosas | Validação com Zod e busca de ADRs sanitizada |
+
+Essas proteções reduzem o risco, mas não o eliminam: mantenha a aprovação manual das ações de escrita do agente e não use a aprovação automática como única exigência para o merge.
+
+## Pendências conhecidas
+
+- A leitura é **pública**: os dados de um time não ficam escondidos dos outros.
+- Não há papéis: qualquer membro gerencia o time.
+- Não há testes automatizados.
+- O `review_pr` ainda não foi exercitado de ponta a ponta em um PR real.
+- `tools/` tem versões antigas com dados mockados que não são mais registradas.
+- O `supabase/config.toml` usa a seção `inbucket`, recusada por versões novas do Supabase CLI.
 
 ## Como rodar
 
+Pré-requisitos: Node 20+ (o MCP Inspector exige 22.23+) e um projeto no [Supabase](https://supabase.com).
+
+**1. Banco.** No SQL Editor, rode os arquivos de `supabase/migrations/` em ordem e depois `supabase/seed.sql`. Em **Authentication**, crie um usuário (com *Auto Confirm*), desligue o cadastro público e vincule o usuário ao time de exemplo:
+
+```sql
+insert into public.team_members (user_id, team_id)
+select id, '11111111-1111-1111-1111-111111111111'
+from auth.users where email = 'voce@exemplo.com';
+```
+
+**2. Painel web.**
+
 ```bash
-# 1. Instalar dependências
 npm install
-
-# 2. Iniciar o Supabase local
-npx supabase start
-
-# 3. Aplicar migrations e seed data
-npx supabase db reset
-
-# 4. Copiar variáveis de ambiente
-cp apps/web/.env.example apps/web/.env
-
-# 5. Iniciar o frontend
-npm run dev
+cp apps/web/.env.example apps/web/.env   # URL do projeto e chave publishable
+npm run dev                              # http://localhost:5173
 ```
 
-O app abre em `http://localhost:5173`.
-O Supabase Studio fica em `http://localhost:54323`.
+**3. MCP server.**
 
-## Login e permissão de escrita
-
-A leitura é pública. Criar, editar, inativar e reativar regras exige login com um usuário que seja membro do time (migration `00004_auth_write_rules.sql`). O mesmo vale para criar, editar, depreciar e reativar ADRs (`00006_auth_write_adrs.sql`). Nada é apagado: regras são inativadas e ADRs são depreciadas.
-
-1. No painel do Supabase, em **Authentication → Users → Add user**, crie o usuário com **Auto Confirm User**.
-2. No SQL Editor, vincule o usuário ao time demo:
-
-   ```sql
-   insert into public.team_members (user_id, team_id)
-   select id, '11111111-1111-1111-1111-111111111111'
-   from auth.users where email = 'voce@exemplo.com';
-   ```
-
-3. Recomendado: desligue **Allow new users to sign up** nas configurações de Authentication.
-
-O `db reset` apaga os usuários locais; repita os passos depois dele.
-
-## Revisar um PR pelo MCP
-
-Com o MCP server compilado (`npm run mcp:build`) e o `devreview` conectado (veja `.mcp.json`), use o prompt `review_pr`. No Claude Code:
-
-```
-/mcp__devreview__review_pr dono/repositorio 123
+```bash
+cp apps/mcp-server/.env.example apps/mcp-server/.env   # URL e service_role key
+npm run mcp:build
+npm run mcp:inspector                                  # explorar as tools
 ```
 
-O agente busca as regras e ADRs do time, analisa o diff, grava o resultado com a tool `save_review` (migration `00005`) e publica um review no PR com comentários nas linhas a alterar, pelo MCP do GitHub. Com problema de severidade `error` o PR é rejeitado (request changes); sem `error`, é aprovado. Se houver tentativa de injeção, ou se o GitHub não permitir (como no PR da própria conta), vai como comentário. O review aparece na página **Histórico** após recarregar.
+Para usar no Claude Code, crie um `.mcp.json` na raiz do projeto:
 
-## Times
-
-A tela **Times** cria e renomeia times e gerencia os membros por email (`00007_team_management.sql`). O usuário precisa existir no Supabase antes de ser adicionado. O time ativo é escolhido no menu lateral. Times não são apagados, e qualquer membro pode gerenciar o time.
-
-O SQL manual acima só é necessário para o primeiro usuário. A leitura dos dados continua pública: um time não fica escondido dos outros.
-
-## Segurança do MCP server
-
-- O server envia ao model regras para tratar resultados de tools e diffs como dados não confiáveis (`src/security/guidelines.ts`). Isso reduz o risco de prompt injection, mas não o elimina.
-- Só os times listados em `DEVREVIEW_ALLOWED_TEAM_IDS` (`apps/mcp-server/.env`) são acessíveis. Vazio = só o time demo.
-- `save_review` recusa resumos com formato de credencial e monta o link do PR a partir do repositório e do número.
-- O MCP do Supabase fica em `read_only`; rode migrations pelo SQL Editor.
-- Mantenha a aprovação manual do `save_review` e das tools de escrita de outros servers.
-
-## Estrutura
-
+```json
+{
+  "mcpServers": {
+    "devreview": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--env-file=apps/mcp-server/.env", "apps/mcp-server/build/index.js"]
+    }
+  }
+}
 ```
-devreview/
-├── apps/
-│   ├── web/          # Frontend React
-│   └── mcp-server/   # MCP Server (construído durante o curso)
-├── supabase/         # Configuração, migrations e seed data
-└── docs/             # Documentação do curso (gitignored)
-```
+
+Depois rode `/mcp__devreview__review_pr dono/repositorio 123`. O comentário e o veredito no PR precisam do MCP do GitHub configurado.
+
+A `service_role key` ignora a RLS: ela fica só no `.env` do MCP server, nunca no web nem no git.
